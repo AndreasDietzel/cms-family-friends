@@ -14,10 +14,13 @@ struct SyncResult: Sendable {
 /// Der eigene ModelContext merged Änderungen automatisch in den Main-Context.
 @ModelActor
 actor SyncActor {
-    private let messageService: MessageService
-    private let callHistoryService: CallHistoryService
-    private let whatsAppService: WhatsAppService
-    private let contactsService: ContactsService
+    // var statt let: @ModelActor generiert zusätzlich zu unserem Init einen eigenen
+    // init(modelContainer:), der nur modelExecutor/modelContainer setzt – ohne
+    // Default-Werte hier wären diese Properties dort uninitialisiert.
+    private var messageService = MessageService()
+    private var callHistoryService = CallHistoryService()
+    private var whatsAppService = WhatsAppService()
+    private var contactsService = ContactsService()
 
     init(
         modelContainer: ModelContainer,
@@ -28,7 +31,8 @@ actor SyncActor {
     ) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
-        self.modelExecutor = DefaultModelExecutor(context: context)
+        self.modelExecutor = DefaultSerialModelExecutor(modelContext: context)
+        self.modelContainer = modelContainer
         self.messageService = messageService
         self.callHistoryService = callHistoryService
         self.whatsAppService = whatsAppService
@@ -37,10 +41,6 @@ actor SyncActor {
 
     // MARK: - Main Sync
 
-    func performSync(syncDaysPast: Int, idCutoffDate: Date) async -> SyncResult {
-        var result = SyncResult()
-
-        // Tracked contacts laden
     /// Entfernt Events mit identischem sourceIdentifier (Altlast eines Sync-Fenster-Bugs).
     private func removeDuplicateEvents() {
         guard let events = try? modelContext.fetch(FetchDescriptor<CommunicationEvent>(
@@ -61,6 +61,10 @@ actor SyncActor {
         }
     }
 
+    func performSync(syncDaysPast: Int, idCutoffDate: Date) async -> SyncResult {
+        var result = SyncResult()
+
+        // Tracked contacts laden
         let trackedContacts: [TrackedContact]
         do {
             trackedContacts = try modelContext.fetch(FetchDescriptor<TrackedContact>())
@@ -73,12 +77,12 @@ actor SyncActor {
         await performWhatsAppStatusCleanupIfNeeded(trackedContacts: trackedContacts)
         await performEmailCalendarCleanupIfNeeded(trackedContacts: trackedContacts)
 
+        removeDuplicateEvents()
+
         // Lookup-Tabelle aufbauen (Phone/Email/Name → TrackedContact)
         let lookups = await buildLookups(trackedContacts: trackedContacts, result: &result)
 
         // Existierende sourceIdentifiers im Sync-Fenster laden
-        removeDuplicateEvents()
-
         var existingIds: Set<String>
         do {
             let descriptor = FetchDescriptor<CommunicationEvent>(

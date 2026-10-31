@@ -36,7 +36,7 @@ struct ContentView: View {
         .searchable(text: $searchText, prompt: "Kontakte durchsuchen...")
         .navigationTitle(selectedGroup?.name ?? selectedTab.title)
         .onAppear {
-            contactManager.modelContext = modelContext
+            contactManager.setContainer(modelContext.container)
             contactManager.startTracking()
         }
         .safeAreaInset(edge: .bottom) {
