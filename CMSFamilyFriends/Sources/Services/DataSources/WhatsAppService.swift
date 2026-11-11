@@ -70,6 +70,8 @@ actor WhatsAppService {
         //   INNER JOIN        – Nachrichten ohne gültige Chat-Session werden nicht importiert
         //   ZMESSAGETYPE IN (...):
         //     6  = System/Gruppen-Ereignis
+        //     10 = Systemmeldung in 1:1-Chats (z.B. „Sicherheitscode hat sich geändert",
+        //          Verschlüsselungshinweise, Timer-Änderungen) – keine echte Kommunikation
         //     14 = Ephemeral-Nachricht
         //     15 = Ephemeral-Timer-Änderung
         //     16 = Ephemeral-Vorschau
@@ -91,7 +93,7 @@ actor WhatsAppService {
               AND ZWACHATSESSION.ZCONTACTJID NOT LIKE '%@broadcast'
               AND ZWACHATSESSION.ZCONTACTJID NOT LIKE 'status@%'
               AND ZWACHATSESSION.ZCONTACTJID NOT LIKE '%@newsletter'
-              AND ZWAMESSAGE.ZMESSAGETYPE NOT IN (6, 14, 15, 16, 17, 20, 23, 26)
+              AND ZWAMESSAGE.ZMESSAGETYPE NOT IN (6, 10, 14, 15, 16, 17, 20, 23, 26)
             ORDER BY ZWAMESSAGE.ZMESSAGEDATE DESC
             LIMIT 5000
         """

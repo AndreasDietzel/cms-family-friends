@@ -338,16 +338,20 @@ actor SyncActor {
     // MARK: - Data Cleanup Migrations
 
     private func performWhatsAppStatusCleanupIfNeeded(trackedContacts: [TrackedContact]) async {
-        let flagKey = "whatsappStatusCleanupV3Done"
+        // V4: Systemmeldungen (ZMESSAGETYPE 10, z.B. „Sicherheitscode geändert") wurden bisher
+        // als Kommunikation importiert. Auto-erkannte WhatsApp-Events werden entfernt und
+        // beim anschließenden Sync mit korrigiertem Filter neu importiert.
+        let flagKey = "whatsappStatusCleanupV4Done"
         guard !UserDefaults.standard.bool(forKey: flagKey) else { return }
         do {
             let allWAEvents = try modelContext.fetch(
                 FetchDescriptor<CommunicationEvent>(
-                    predicate: #Predicate { $0.channelRawValue == "whatsapp" }
+                    predicate: #Predicate { $0.channelRawValue == "whatsapp" && $0.isAutoDetected }
                 )
             )
             UserDefaults.standard.set(true, forKey: "whatsappStatusCleanupV1Done")
             UserDefaults.standard.set(true, forKey: "whatsappStatusCleanupV2Done")
+            UserDefaults.standard.set(true, forKey: "whatsappStatusCleanupV3Done")
             guard !allWAEvents.isEmpty else {
                 UserDefaults.standard.set(true, forKey: flagKey)
                 return
@@ -361,7 +365,7 @@ actor SyncActor {
             }
             UserDefaults.standard.set(true, forKey: flagKey)
             AppLogger.contactOperation(
-                "WhatsApp V3-Bereinigung: \(allWAEvents.count) Events entfernt",
+                "WhatsApp V4-Bereinigung: \(allWAEvents.count) Events entfernt",
                 count: allWAEvents.count
             )
             try? modelContext.save()
