@@ -38,6 +38,7 @@ struct ContentView: View {
         .navigationTitle(selectedGroup?.name ?? selectedTab.title)
         .onAppear {
             contactManager.setContainer(modelContext.container)
+            AvatarImageCache.shared.warmUp(container: modelContext.container)
             contactManager.startTracking()
             reminderManager.start(container: modelContext.container) {
                 await contactManager.performSync()

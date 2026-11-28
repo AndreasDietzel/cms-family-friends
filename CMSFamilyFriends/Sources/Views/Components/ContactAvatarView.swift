@@ -12,7 +12,7 @@ struct ContactAvatarView: View {
                 .frame(width: size, height: size)
             
             if let imageData = contact.profileImageData,
-               let nsImage = NSImage(data: imageData) {
+               let nsImage = AvatarImageCache.shared.image(id: contact.id, data: imageData) {
                 Image(nsImage: nsImage)
                     .resizable()
                     .scaledToFill()

@@ -23,6 +23,14 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
     private var observers: [NSObjectProtocol] = []
     private var heartbeat: Timer?
     private var preSyncTimer: Timer?
+    /// Zuletzt geplanter Zustand – unveränderte Pläne werden nicht neu eingestellt.
+    private var lastScheduleSignature: String?
+    private var lastSettingsSignature = ReminderManager.settingsSignature()
+
+    private static func settingsSignature() -> String {
+        let d = UserDefaults.standard
+        return "\(d.object(forKey: "enableNotifications") as? Bool ?? true)|\(d.object(forKey: "reminderHour") as? Int ?? 18)|\(d.object(forKey: "reminderMinute") as? Int ?? 0)"
+    }
 
     /// `UNUserNotificationCenter.current()` stürzt außerhalb eines .app-Bundles ab
     /// (z.B. bei `swift run`/`make run`) – dort gibt es keine Mitteilungen.
@@ -41,7 +49,6 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
         // führt – entprellt – zu einer Aktualisierung.
         let names: [Notification.Name] = [
             ModelContext.didSave,
-            UserDefaults.didChangeNotification,
             NSApplication.didBecomeActiveNotification
         ]
         for name in names {
@@ -52,6 +59,20 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
             }
             observers.append(token)
         }
+
+        // UserDefaults ändern sich ständig (Fensterzustand etc.) – nur auf die
+        // eigenen Einstellungen reagieren.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let signature = Self.settingsSignature()
+                guard signature != self.lastSettingsSignature else { return }
+                self.lastSettingsSignature = signature
+                self.scheduleRefresh()
+            }
+        })
 
         // Tageswechsel: Kontakte werden auch ohne neue Daten überfällig.
         heartbeat = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in
@@ -94,9 +115,10 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
         preSyncTimer = nil
 
         let plannedIds = (0..<Self.daysAhead).map { "\(Self.idPrefix)\($0)" }
-        center.removePendingNotificationRequests(withIdentifiers: plannedIds)
 
         guard enabled else {
+            center.removePendingNotificationRequests(withIdentifiers: plannedIds)
+            lastScheduleSignature = nil
             await removeDelivered(center)
             return
         }
@@ -135,9 +157,35 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
         // Erinnerung auch, wenn die App zwischenzeitlich nicht läuft.
         let calendar = Calendar.current
         let fireDates = ReminderLogic.nextFireDates(hour: hour, minute: minute, after: now, count: Self.daysAhead)
-        for (index, fire) in fireDates.enumerated() {
-            let projected = ReminderLogic.entries(for: contacts, at: fire)
-            guard let text = ReminderLogic.notificationText(for: projected) else { continue }
+        let plan: [(index: Int, fire: Date, text: (title: String, body: String))] = fireDates.enumerated().compactMap { index, fire in
+            ReminderLogic.notificationText(for: ReminderLogic.entries(for: contacts, at: fire))
+                .map { (index, fire, $0) }
+        }
+        let signature = plan.map { "\($0.index)|\($0.fire.timeIntervalSince1970)|\($0.text.title)|\($0.text.body)" }.joined(separator: ";")
+            + "#\(fireDates.first?.timeIntervalSince1970 ?? 0)"
+        if signature != lastScheduleSignature {
+            center.removePendingNotificationRequests(withIdentifiers: plannedIds)
+            lastScheduleSignature = signature
+            await schedule(plan, center: center, calendar: calendar)
+        }
+
+        // Kurz vor der Erinnerung synchronisieren, damit sie nicht auf veralteten Daten beruht.
+        if let first = fireDates.first {
+            let interval = first.addingTimeInterval(-120).timeIntervalSince(now)
+            if interval > 0 {
+                preSyncTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
+                    Task { @MainActor [weak self] in await self?.syncAction?() }
+                }
+            }
+        }
+    }
+
+    private func schedule(
+        _ plan: [(index: Int, fire: Date, text: (title: String, body: String))],
+        center: UNUserNotificationCenter,
+        calendar: Calendar
+    ) async {
+        for (index, fire, text) in plan {
             let content = UNMutableNotificationContent()
             content.title = text.title
             content.body = text.body
@@ -149,16 +197,6 @@ final class ReminderManager: NSObject, ObservableObject, UNUserNotificationCente
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             )
             try? await center.add(request)
-        }
-
-        // Kurz vor der Erinnerung synchronisieren, damit sie nicht auf veralteten Daten beruht.
-        if let first = fireDates.first {
-            let interval = first.addingTimeInterval(-120).timeIntervalSince(now)
-            if interval > 0 {
-                preSyncTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-                    Task { @MainActor [weak self] in await self?.syncAction?() }
-                }
-            }
         }
     }
 

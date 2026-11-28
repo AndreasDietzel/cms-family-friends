@@ -62,6 +62,7 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 - Dashboard mit Erinnerungen, Geburtstagen, Gruppen und letzten Aktivitäten
 - Menüleisten-Icon mit Zähler und Liste der überfälligen Kontakte
 - Hintergrund-Sync (läuft nicht auf dem Main Thread)
+- Flüssige Navigation: Profilbilder werden verkleinert gecacht und beim Start vorgewärmt, die Kommunikationshistorie eines Kontakts wird im Hintergrund geladen
 
 ## 🏗️ Architektur
 
@@ -149,7 +150,7 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 swift test
 ```
 
-Die Tests decken die Erinnerungslogik (wer ist überfällig, Mitteilungstext, Zeitplanung), die Datumsauflösung beim Nachdokumentieren und die Neuberechnung des letzten Kontakts ab.
+Die Tests decken die Erinnerungslogik (wer ist überfällig, Mitteilungstext, Zeitplanung), die Datumsauflösung beim Nachdokumentieren die Neuberechnung des letzten Kontakts, die Historien-Vorberechnung und den Avatar-Cache ab.
 
 ## 📄 Lizenz
 

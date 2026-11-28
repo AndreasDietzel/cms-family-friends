@@ -65,6 +65,8 @@ struct ContactListView: View {
     }
     
     var body: some View {
+        // Einmal pro Render filtern/sortieren (vorher 3x: Zähler, isEmpty, List)
+        let visibleContacts = filteredAndSortedContacts
         VStack(spacing: 0) {
             // Toolbar
             HStack {
@@ -95,7 +97,7 @@ struct ContactListView: View {
                 
                 Spacer()
                 
-                Text("\(filteredAndSortedContacts.count) Kontakte")
+                Text("\(visibleContacts.count) Kontakte")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 
@@ -113,7 +115,7 @@ struct ContactListView: View {
             .padding(.vertical, 8)
             
             // Kontaktliste
-            if filteredAndSortedContacts.isEmpty {
+            if visibleContacts.isEmpty {
                 ContentUnavailableView(
                     searchText.isEmpty ? "Noch keine Kontakte" : "Keine Treffer",
                     systemImage: searchText.isEmpty ? "person.crop.circle.badge.plus" : "magnifyingglass",
@@ -122,7 +124,7 @@ struct ContactListView: View {
                         : "Kein Kontakt passt zu \"\(searchText)\".")
                 )
             } else {
-                List(filteredAndSortedContacts, id: \.id, selection: $selectedContact) { contact in
+                List(visibleContacts, id: \.id, selection: $selectedContact) { contact in
                     ContactRowView(contact: contact)
                         .tag(contact)
                         .contextMenu {
@@ -238,6 +240,14 @@ struct ContactDetailView: View {
     @State private var showEntrySheet = false
     @State private var eventToEdit: CommunicationEvent?
     @State private var eventToDelete: CommunicationEvent?
+    /// Historie wird im Hintergrund geladen (siehe ContactHistory)
+    @State private var history: ContactHistory?
+    @State private var historyTick = 0
+    
+    private struct HistoryKey: Hashable {
+        let tick: Int
+        let lastContact: Date?
+    }
     
     var body: some View {
         ScrollView {
@@ -306,10 +316,17 @@ struct ContactDetailView: View {
             .padding()
         }
         .frame(width: 520, height: 700)
-        .sheet(isPresented: $showEntrySheet) {
+        .task(id: HistoryKey(tick: historyTick, lastContact: contact.lastContactDate)) {
+            let container = modelContext.container
+            let id = contact.id
+            history = await Task.detached(priority: .userInitiated) {
+                ContactHistory.load(container: container, contactID: id)
+            }.value
+        }
+        .sheet(isPresented: $showEntrySheet, onDismiss: { historyTick += 1 }) {
             ManualContactEntryView(contact: contact)
         }
-        .sheet(item: $eventToEdit) { event in
+        .sheet(item: $eventToEdit, onDismiss: { historyTick += 1 }) { event in
             ManualContactEntryView(contact: contact, editing: event)
         }
         .confirmationDialog(
@@ -357,7 +374,7 @@ struct ContactDetailView: View {
                 statItem("Letzter Kontakt",
                          value: contact.lastContactDate?.relativeString ?? "Nie")
                 statItem("Kommunikationen",
-                         value: "\(contact.communicationEvents.interactionCount)")
+                         value: history.map { "\($0.totalInteractions)" } ?? "…")
             }
         }
     }
@@ -475,53 +492,47 @@ struct ContactDetailView: View {
             Text("Kommunikationshistorie")
                 .font(.headline)
             
-            if contact.communicationEvents.isEmpty {
-                Text("Noch keine Kommunikation erfasst")
-                    .foregroundStyle(.secondary)
-                    .padding()
-            } else {
-                let yearAgo = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? .distantPast
-                let byChannel = Dictionary(grouping: contact.communicationEvents, by: \.channel)
-                let groups = byChannel
-                    .map { channel, events in
-                        (channel: channel,
-                         events: events.sorted { $0.date > $1.date },
-                         lastYear: events.filter { $0.date >= yearAgo }.interactionCount)
-                    }
-                    .sorted { ($0.lastYear, $0.events[0].date) > ($1.lastYear, $1.events[0].date) }
-                ForEach(groups, id: \.channel) { group in
-                    DisclosureGroup {
-                        // Letzte 5 Ereignisse plus alle manuellen (damit sie editierbar bleiben)
-                        let shown = group.events.enumerated()
-                            .filter { $0.offset < 5 || !$0.element.isAutoDetected }
-                            .map(\.element)
-                        ForEach(shown, id: \.id) { event in
-                            historyRow(event)
-                        }
-                    } label: {
-                        HStack {
-                            Label(group.channel.displayName, systemImage: group.channel.icon)
-                                .font(.subheadline)
-                            Spacer()
-                            Text("\(group.lastYear)× im letzten Jahr")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+            if let history {
+                if history.isEmpty {
+                    Text("Noch keine Kommunikation erfasst")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                } else {
+                    ForEach(history.groups) { group in
+                        DisclosureGroup {
+                            ForEach(group.rows) { row in
+                                historyRow(row)
+                            }
+                        } label: {
+                            HStack {
+                                Label(group.channel.displayName, systemImage: group.channel.icon)
+                                    .font(.subheadline)
+                                Spacer()
+                                Text("\(group.lastYearCount)× im letzten Jahr")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+                    .padding()
             }
         }
     }
     
-    private func historyRow(_ event: CommunicationEvent) -> some View {
+    private func historyRow(_ row: ContactHistory.Row) -> some View {
         HStack {
-            if event.isAutoDetected {
-                Text(event.date.relativeString)
+            if row.isAutoDetected {
+                Text(row.date.relativeString)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(width: 120, alignment: .leading)
             } else {
-                Text(event.date.formatted(date: .abbreviated, time: .omitted))
+                Text(row.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(width: 120, alignment: .leading)
@@ -533,15 +544,15 @@ struct ContactDetailView: View {
                     .clipShape(Capsule())
             }
             Spacer()
-            switch event.direction {
+            switch row.direction {
             case .incoming: Text("↙")
             case .outgoing: Text("↗")
             default: EmptyView()
             }
-            if !event.isAutoDetected {
+            if !row.isAutoDetected {
                 Menu {
-                    Button("Bearbeiten …") { eventToEdit = event }
-                    Button("Löschen …", role: .destructive) { eventToDelete = event }
+                    Button("Bearbeiten …") { eventToEdit = modelContext.model(for: row.id) as? CommunicationEvent }
+                    Button("Löschen …", role: .destructive) { eventToDelete = modelContext.model(for: row.id) as? CommunicationEvent }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -558,6 +569,7 @@ struct ContactDetailView: View {
         modelContext.delete(event)
         try? modelContext.save()
         eventToDelete = nil
+        historyTick += 1
     }
     
     private func startEditing() {
