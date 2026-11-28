@@ -15,11 +15,11 @@
   └──────────────────────────────────────────────────────┘
 ```
 
-**Automatisches Kontakt-Tracking für macOS** – Bleib mit deiner Familie und deinen Freunden in Verbindung, ohne manuell etwas zu dokumentieren. Die App sammelt Kommunikationssignale aus Kalender, Telefon, iMessage, WhatsApp, Mail und FaceTime in einer nativen SwiftUI-Oberfläche. Sie erkennt automatisch, wann der letzte Kontakt zu wichtigen Personen stattgefunden hat, und bewertet Kontaktpausen anhand individueller Gruppenregeln. So bekommst du proaktive Erinnerungen für Beziehungen, die sonst im Alltag leicht untergehen.
+**Automatisches Kontakt-Tracking für macOS** – Bleib mit deiner Familie und deinen Freunden in Verbindung, ohne manuell etwas zu dokumentieren. Die App sammelt Kommunikationssignale aus Telefon, iMessage, WhatsApp und FaceTime in einer nativen SwiftUI-Oberfläche. Sie erkennt automatisch, wann der letzte Kontakt zu wichtigen Personen stattgefunden hat, und bewertet Kontaktpausen anhand individueller Gruppenregeln. Wer überfällig ist, bekommt eine Erinnerung – und sie verschwindet von selbst, sobald du dich gemeldet hast.
 
 ## 🎯 Was ist CMS Family & Friends?
 
-CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikation mit wichtigen Menschen trackt. Statt manuell Einträge zu pflegen, gleicht die App automatisch mit deinem Kalender, Telefon, iMessage, WhatsApp, E-Mail und FaceTime ab.
+CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikation mit wichtigen Menschen trackt. Statt manuell Einträge zu pflegen, gleicht die App automatisch mit Anrufhistorie, iMessage, WhatsApp und FaceTime ab. Kontakte, die die App nicht sehen kann (persönliche Treffen, ein anderes Telefon), trägst du in wenigen Klicks nach.
 
 **Das Ziel:** Du wirst proaktiv erinnert, wenn der Kontakt zu jemandem zu lange ausgesetzt war – basierend auf individuellen Intervallen pro Kontaktgruppe.
 
@@ -28,25 +28,40 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 ### Automatisches Tracking
 | Datenquelle | API/Zugriff | Status |
 |------------|-------------|--------|
-| 📅 Kalender | EventKit | ✅ Implementiert |
-| 📞 Telefon | CallHistory DB | ✅ Implementiert |
-| 💬 iMessage | Messages SQLite DB | ✅ Implementiert |
-| 📱 WhatsApp | WhatsApp SQLite DB | ✅ Implementiert |
-| ✉️ E-Mail | Mail.app DB | ✅ Implementiert |
-| 📹 FaceTime | Call History | ✅ Implementiert |
-| 👤 Kontakte | Contacts Framework | ✅ Implementiert |
+| 📞 Telefon | CallHistory DB | ✅ Aktiv |
+| 💬 iMessage | Messages SQLite DB | ✅ Aktiv |
+| 📱 WhatsApp | WhatsApp SQLite DB (nur 1:1-Chats) | ✅ Aktiv |
+| 📹 FaceTime | Call History | ✅ Aktiv |
+| 👤 Kontakte | Contacts Framework | ✅ Aktiv (Abgleich von Nummern/Adressen) |
+| 📅 Kalender | EventKit | ⏸️ Deaktiviert |
+| ✉️ E-Mail | Mail.app DB | ⏸️ Deaktiviert |
+
+### 🔔 Erinnerungen (wie bei Duolingo)
+- **Tägliche Mitteilung** zur eingestellten Uhrzeit (Standard 18:00), solange Kontakte überfällig sind
+- **Dock-Badge** und **Menüleisten-Zähler** zeigen die Anzahl überfälliger Kontakte
+- **Dashboard-Bereich „Erinnerungen“** mit Schnellaktion „Erledigt“ pro Kontakt
+- **Erledigt sich selbst:** Sobald ein Anruf, eine Nachricht oder ein manueller Eintrag erkannt wird, verschwindet der Kontakt aus Badge, Menüleiste und Dashboard; die Mitteilung wird zurückgezogen bzw. aktualisiert
+- **Aktuelle Daten:** Sync beim Wechsel in die App und kurz vor der Erinnerung; die nächsten 7 Tage werden vorgeplant, auch wenn die App zwischendurch nicht läuft
+- Ein-/Ausschalten und Uhrzeit in den Einstellungen
+
+### ✍️ Kontakt nachdokumentieren
+- Über die Personenkarte oder das Kontextmenü der Kontaktliste: **Datum frei wählbar** (ohne Uhrzeit) für nachträgliche Einträge
+- **Medium wählbar:** Persönliches Treffen, Telefon, WhatsApp, iMessage, FaceTime, E-Mail oder Sonstiges – z.B. wenn du über ein anderes Telefon telefoniert oder geschrieben hast
+- Manuelle Einträge sind in der Historie markiert und lassen sich **bearbeiten und löschen**; automatisch erkannte Einträge bleiben unverändert
+- Ein nachgetragener Eintrag setzt den letzten Kontakt nie zurück, sondern nur nach vorn
 
 ### Kontaktmanagement
-- **Kontaktgruppen** mit individuellen Intervallen (z.B. Familie: 7 Tage, Freunde: 14 Tage)
-- **Automatische Geburtstags-Erinnerungen**
-- **Dynamische Kontaktpausen-Warnungen** basierend auf Gruppenkonfiguration
+- **Kontaktgruppen** mit individuellen Intervallen (z.B. Familie: 7 Tage, Freunde: 14 Tage) und optionalem eigenen Zyklus pro Kontakt
+- **Geburtstage** der nächsten 30 Tage im Dashboard
 - **Urgency-Level** – visuelle Anzeige der Dringlichkeit
+- Kommunikationshistorie pro Medium mit Anzahl im letzten Jahr
+- JSON-Export/-Import von Kontakten und Gruppen
 
 ### UI
 - Native macOS SwiftUI App
-- Dashboard mit Übersicht
-- Menüleisten-Icon für schnellen Zugriff
-- Echtzeit-Sync im Hintergrund
+- Dashboard mit Erinnerungen, Geburtstagen, Gruppen und letzten Aktivitäten
+- Menüleisten-Icon mit Zähler und Liste der überfälligen Kontakte
+- Hintergrund-Sync (läuft nicht auf dem Main Thread)
 
 ## 🏗️ Architektur
 
@@ -65,22 +80,24 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
  │          │                                                  │
  ├──────────┼──────────────────────────────────────────────────┤
  │          │                                                  │
- │  Views   │  Dashboard ──── Hauptübersicht                   │
- │          │  Contacts ───── Kontakt- & Gruppenlisten         │
+ │  Views   │  Dashboard ──── Erinnerungen & Übersicht         │
+ │          │  Contacts ───── Listen, Details, Nachdokumentieren│
  │          │  Settings ───── Einstellungen                    │
  │          │  Components ─── Wiederverwendbare UI-Bausteine   │
  │          │                                                  │
  ├──────────┼──────────────────────────────────────────────────┤
  │          │                                                  │
- │ Services │  Kalender · iMessage · WhatsApp · Mail · Telefon │
+ │ Services │  Telefon · iMessage · WhatsApp · FaceTime · Kontakte │
  │          │                                                  │
  ├──────────┼──────────────────────────────────────────────────┤
  │          │                                                  │
  │ Managers │  ContactManager ── Zentraler Sync-Manager        │
+ │          │  SyncActor ─────── Sync im Hintergrund           │
+ │          │  ReminderManager ─ Mitteilung, Badge, Menüleiste │
  │          │                                                  │
  ├──────────┼──────────────────────────────────────────────────┤
  │          │                                                  │
- │ Sonstige │  Extensions · Utilities · Assets · Resources     │
+ │ Sonstige │  Utilities (ReminderLogic, Export) · Extensions  │
  │          │                                                  │
  └──────────┴──────────────────────────────────────────────────┘
 ```
@@ -88,9 +105,9 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 ## 🔒 Datenschutz
 
 - **Alle Daten bleiben lokal** auf deinem Mac
-- **iCloud Sync** für mehrere Geräte (optional)
 - **Kein Server, keine Drittanbieter** – 100% Apple-Ökosystem
 - Full Disk Access erforderlich für iMessage, WhatsApp, Anrufhistorie
+- Es werden nur Zeitpunkte und Richtung gespeichert, keine Nachrichteninhalte
 
 ## 🛠️ Technischer Stack
 
@@ -98,58 +115,41 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 - **UI Framework:** SwiftUI
 - **Datenbank:** SwiftData (Core Data successor)
 - **Plattform:** macOS 14+ (Sonoma)
-- **APIs:** EventKit, Contacts, SQLite3, UserNotifications
+- **APIs:** Contacts, SQLite3, UserNotifications
 
 ## 📋 Voraussetzungen
 
 - macOS 14 (Sonoma) oder neuer
-- Xcode 15+
+- Swift-Toolchain (Xcode 15+ oder Command Line Tools)
 - Full Disk Access (für iMessage, WhatsApp, Anrufhistorie)
-- Kalender- und Kontakte-Berechtigung
+- Kontakte-Berechtigung und Erlaubnis für Mitteilungen (für Erinnerungen)
 
 ## 🚀 Setup
 
 1. Repository klonen:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/AndreasDietzel/cms-family-friends.git
+   cd cms-family-friends
    ```
 
-2. In Xcode öffnen:
+2. Bauen und starten – ohne Xcode:
    ```bash
-   open Package.swift
+   make build          # Debug-Build
+   make deploy-local   # Release-Build, signieren, nach /Applications installieren und starten
    ```
+   Oder in Xcode öffnen: `open Package.swift` und Build & Run (⌘R).
 
-3. Build & Run (⌘R)
+3. In Systemeinstellungen: Full Disk Access für die App aktivieren und Mitteilungen erlauben.
 
-4. In Systemeinstellungen: Full Disk Access für die App aktivieren
+   > Mitteilungen funktionieren nur in der gebauten `.app` (`make app` / `make deploy-local`), nicht bei `make run`.
 
-## 📅 Roadmap
+## 🧪 Tests
 
-### Phase 1 (MVP) ✅
-- [x] Grundstruktur & Datenmodell
-- [x] Kalender-Integration
-- [x] Kontakte-Integration
-- [x] iMessage-Tracking
-- [x] WhatsApp-Tracking
-- [x] Telefon-History
-- [x] Mail-Tracking
-- [x] Dashboard UI
-- [x] Kontaktgruppen mit Intervallen
-- [x] Geburtstags-Erinnerungen
-- [x] Kontaktpausen-Warnungen
+```bash
+swift test
+```
 
-### Phase 2
-- [x] FaceTime-Integration
-- [ ] iCloud Sync
-- [ ] Detaillierte Kontakt-Statistiken
-- [ ] Export/Import
-- [ ] Widgets
-
-### Phase 3
-- [ ] iOS Companion App
-- [ ] Apple Watch Komplikation
-- [ ] KI-basierte Kontaktempfehlungen
-- [ ] Shortcuts-Integration
+Die Tests decken die Erinnerungslogik (wer ist überfällig, Mitteilungstext, Zeitplanung), die Datumsauflösung beim Nachdokumentieren und die Neuberechnung des letzten Kontakts ab.
 
 ## 📄 Lizenz
 

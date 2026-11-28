@@ -3,6 +3,7 @@ import SwiftData
 
 struct ContentView: View {
     @EnvironmentObject var contactManager: ContactManager
+    @EnvironmentObject var reminderManager: ReminderManager
     @Environment(\.modelContext) private var modelContext
     @State private var selectedTab: SidebarTab = .dashboard
     @State private var selectedGroup: ContactGroup?
@@ -38,6 +39,14 @@ struct ContentView: View {
         .onAppear {
             contactManager.setContainer(modelContext.container)
             contactManager.startTracking()
+            reminderManager.start(container: modelContext.container) {
+                await contactManager.performSync()
+            }
+        }
+        // Nach einem Anruf/einer Nachricht zur App wechseln → sofort synchronisieren,
+        // damit die Erinnerung ohne Wartezeit verschwindet (ContactManager drosselt auf 60 s).
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await contactManager.performSync() }
         }
         .safeAreaInset(edge: .bottom) {
             // Sync-Fehler Banner
@@ -163,29 +172,49 @@ struct SidebarView: View {
 
 struct MenuBarView: View {
     @EnvironmentObject var contactManager: ContactManager
+    @EnvironmentObject var reminderManager: ReminderManager
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Überfällige Kontakte")
+            Text("Erinnerungen")
                 .font(.headline)
             
             Divider()
+            
+            if reminderManager.entries.isEmpty {
+                Text("Keine überfälligen Kontakte")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            } else {
+                ForEach(reminderManager.entries.prefix(8)) { entry in
+                    HStack {
+                        Text(entry.name)
+                            .lineLimit(1)
+                        Spacer()
+                        Text("\(entry.daysOverdue) T. überfällig")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+                if reminderManager.entries.count > 8 {
+                    Text("und \(reminderManager.entries.count - 8) weitere")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             
             if contactManager.isSyncing {
                 Label("Synchronisiere...", systemImage: "arrow.triangle.2.circlepath")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            } else {
-                Text("Keine überfälligen Kontakte")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
             }
             
             Divider()
 
-            if let url = URL(string: "cmsfamilyfriends://open") {
-                Button("CMS öffnen") {
-                    NSWorkspace.shared.open(url)
+            Button("CMS öffnen") {
+                NSApplication.shared.activate(ignoringOtherApps: true)
+                for window in NSApplication.shared.windows where window.canBecomeMain {
+                    window.makeKeyAndOrderFront(nil)
                 }
             }
             
@@ -202,4 +231,5 @@ struct MenuBarView: View {
 #Preview {
     ContentView()
         .environmentObject(ContactManager())
+        .environmentObject(ReminderManager())
 }

@@ -62,6 +62,8 @@ struct DashboardView: View {
 
     /// Kontakt, dessen Personendokument gerade über eine Dashboard-Kachel geöffnet wurde.
     @State private var selectedContact: TrackedContact?
+    /// Kontakt, für den über die Erinnerung direkt ein Kontakt nachgetragen wird.
+    @State private var contactToDocument: TrackedContact?
 
     private func buildClusters() -> [RecentActivityCluster] {
         let calendar = Calendar.current
@@ -130,6 +132,9 @@ struct DashboardView: View {
         .sheet(item: $selectedContact) { contact in
             ContactDetailView(contact: contact)
         }
+        .sheet(item: $contactToDocument) { contact in
+            ManualContactEntryView(contact: contact)
+        }
     }
     
     // MARK: - Sync Error Banner
@@ -194,15 +199,29 @@ struct DashboardView: View {
         }
     }
     
-    // MARK: - Überfällige Kontakte
+    // MARK: - Erinnerungen (überfällige Kontakte)
     private func overdueSection(_ contacts: [TrackedContact]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Überfällige Kontakte", systemImage: "exclamationmark.triangle.fill")
-                .font(.title2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.red)
+            let overdue = contacts
+                .filter { $0.isActive && $0.isOverdue }
+                .sorted { $0.urgencyLevel > $1.urgencyLevel }
             
-            let overdue = contacts.filter(\.isOverdue)
+            HStack {
+                Label("Erinnerungen", systemImage: "bell.badge.fill")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.red)
+                if !overdue.isEmpty {
+                    Text("\(overdue.count)")
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(.red)
+                        .clipShape(Capsule())
+                }
+            }
             
             if overdue.isEmpty {
                 ContentUnavailableView(
@@ -212,13 +231,18 @@ struct DashboardView: View {
                 )
                 .frame(height: 120)
             } else {
+                Text("Eine Erinnerung verschwindet automatisch, sobald ein Kontakt erkannt oder nachgetragen wird.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 LazyVGrid(columns: [
-                    GridItem(.adaptive(minimum: 250))
+                    GridItem(.adaptive(minimum: 320))
                 ], spacing: 12) {
                     ForEach(overdue, id: \.id) { contact in
-                        ContactCardView(contact: contact)
-                            .contentShape(Rectangle())
-                            .onTapGesture { selectedContact = contact }
+                        ReminderCardView(contact: contact) {
+                            contactToDocument = contact
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { selectedContact = contact }
                     }
                 }
             }
@@ -343,6 +367,51 @@ struct DashboardView: View {
     
     private func channelIcon(_ channel: CommunicationChannel) -> String {
         channel.icon
+    }
+}
+
+// MARK: - Reminder Card
+/// Erinnerungskarte: überfälliger Kontakt mit Schnellaktion zum Nachtragen.
+struct ReminderCardView: View {
+    let contact: TrackedContact
+    let onDocument: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            ContactAvatarView(contact: contact, size: 44)
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(contact.fullName)
+                    .fontWeight(.semibold)
+                if let days = contact.daysSinceLastContact, let interval = contact.effectiveIntervalDays {
+                    Text("Seit \(days) Tagen kein Kontakt · \(days - interval) Tage überfällig")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if let group = contact.group {
+                    Text(group.name)
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.blue.opacity(0.1))
+                        .clipShape(Capsule())
+                }
+            }
+            
+            Spacer()
+            
+            Button(action: onDocument) {
+                Label("Erledigt", systemImage: "checkmark.circle")
+            }
+            .buttonStyle(.bordered)
+            .help("Kontakt nachtragen (Datum und Medium wählen)")
+        }
+        .padding()
+        .background(.background)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .shadow(radius: 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(contact.fullName), überfällig\(contact.daysSinceLastContact.map { ", letzter Kontakt vor \($0) Tagen" } ?? "")")
     }
 }
 

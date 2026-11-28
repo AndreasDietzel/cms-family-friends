@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @AppStorage("syncIntervalMinutes") private var syncInterval = 30
     @AppStorage("enableNotifications") private var enableNotifications = true
+    @AppStorage("reminderHour") private var reminderHour = 18
+    @AppStorage("reminderMinute") private var reminderMinute = 0
     @AppStorage("enableBirthdayReminders") private var enableBirthdayReminders = true
     @AppStorage("birthdayReminderDays") private var birthdayReminderDays = 3
     @AppStorage("enableMenuBar") private var enableMenuBar = true
@@ -14,11 +16,26 @@ struct SettingsView: View {
     @AppStorage("keepInDock") private var keepInDock = true
     
     @EnvironmentObject var contactManager: ContactManager
+    @EnvironmentObject var reminderManager: ReminderManager
     @Environment(\.modelContext) private var modelContext
     
     @State private var showExportSuccess = false
     @State private var showImportPicker = false
     @State private var loginError: String?
+    
+    /// Uhrzeit der täglichen Erinnerung als Date-Binding für den DatePicker
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(bySettingHour: reminderHour, minute: reminderMinute, second: 0, of: Date()) ?? Date()
+            },
+            set: { newValue in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+                reminderHour = parts.hour ?? 18
+                reminderMinute = parts.minute ?? 0
+            }
+        )
+    }
     
     var body: some View {
         ScrollView {
@@ -60,7 +77,20 @@ struct SettingsView: View {
                 
                 // Benachrichtigungen
                 settingsSection("Benachrichtigungen", icon: "bell") {
-                    Toggle("Desktop-Benachrichtigungen", isOn: $enableNotifications)
+                    Toggle("Tägliche Erinnerung an überfällige Kontakte", isOn: $enableNotifications)
+                    
+                    if enableNotifications {
+                        DatePicker("Uhrzeit", selection: reminderTime, displayedComponents: .hourAndMinute)
+                        Text("Die Mitteilung verschwindet automatisch, sobald ein Kontakt erkannt oder nachgetragen wird. Kurz vor der Uhrzeit wird synchronisiert.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if reminderManager.notificationStatus == .denied {
+                            Label("Mitteilungen sind blockiert – bitte in den Systemeinstellungen unter „Mitteilungen“ erlauben.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    
                     Toggle("Geburtstags-Erinnerungen", isOn: $enableBirthdayReminders)
                     
                     if enableBirthdayReminders {
@@ -137,7 +167,7 @@ struct SettingsView: View {
                 // Datenschutz
                 settingsSection("Datenschutz & Sicherheit", icon: "lock.shield") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Alle Daten werden lokal gespeichert und über iCloud synchronisiert.")
+                        Text("Alle Daten werden ausschließlich lokal auf diesem Mac gespeichert.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("Es werden keine Nachrichteninhalte gelesen – nur Metadaten (Zeitpunkt, Kontakt, Richtung).")

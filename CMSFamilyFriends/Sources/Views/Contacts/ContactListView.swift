@@ -14,6 +14,7 @@ struct ContactListView: View {
     @State private var selectedGroupFilter: ContactGroup?
     @State private var contactToDelete: TrackedContact?
     @State private var showDeleteConfirmation = false
+    @State private var contactToDocument: TrackedContact?
     
     enum SortOrder: String, CaseIterable {
         case name = "Name"
@@ -126,9 +127,9 @@ struct ContactListView: View {
                         .tag(contact)
                         .contextMenu {
                             Button(action: {
-                                recordMeeting(for: contact)
+                                contactToDocument = contact
                             }) {
-                                Label("Treffen dokumentieren", systemImage: "person.2.circle.fill")
+                                Label("Kontakt dokumentieren …", systemImage: "person.2.circle.fill")
                             }
                             Divider()
                             Button("Löschen", role: .destructive) {
@@ -149,6 +150,9 @@ struct ContactListView: View {
         .sheet(item: $selectedContact) { contact in
             ContactDetailView(contact: contact)
         }
+        .sheet(item: $contactToDocument) { contact in
+            ManualContactEntryView(contact: contact)
+        }
         .confirmationDialog(
             "Kontakt löschen?",
             isPresented: $showDeleteConfirmation,
@@ -167,20 +171,6 @@ struct ContactListView: View {
     
     private func deleteContact(_ contact: TrackedContact) {
         modelContext.delete(contact)
-    }
-    
-    /// Real-Life Treffen per Rechtsklick-Kontextmenü dokumentieren
-    private func recordMeeting(for contact: TrackedContact) {
-        let event = CommunicationEvent(
-            channel: .reallife,
-            direction: .mutual,
-            date: Date(),
-            summary: "Persönliches Treffen",
-            isAutoDetected: false
-        )
-        event.contact = contact
-        modelContext.insert(event)
-        contact.lastContactDate = Date()
     }
 }
 
@@ -244,8 +234,10 @@ struct ContactDetailView: View {
     @State private var editGroup: ContactGroup?
     @State private var useCustomInterval = false
     @State private var editCustomInterval = 14
-    @State private var showMeetingConfirmation = false
     @State private var showDeleteConfirmation = false
+    @State private var showEntrySheet = false
+    @State private var eventToEdit: CommunicationEvent?
+    @State private var eventToDelete: CommunicationEvent?
     
     var body: some View {
         ScrollView {
@@ -259,23 +251,16 @@ struct ContactDetailView: View {
                     displayHeader
                 }
                 
-                // Quick-Action: Real-Life Treffen
+                // Quick-Action: Kontakt manuell dokumentieren (Datum + Medium wählbar)
                 if !isEditing {
-                    Button(action: { recordRealLifeMeeting() }) {
-                        Label("Treffen dokumentieren", systemImage: "person.2.circle.fill")
+                    Button(action: { showEntrySheet = true }) {
+                        Label("Kontakt dokumentieren …", systemImage: "person.2.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
                     .controlSize(.large)
-                    .help("Persönliches Treffen jetzt dokumentieren – zählt als Kontakt")
-                }
-                
-                if showMeetingConfirmation {
-                    Label("Treffen dokumentiert ✓", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.callout)
-                        .transition(.scale.combined(with: .opacity))
+                    .help("Treffen, Anruf oder Nachricht mit Datum und Medium nachtragen – zählt als Kontakt")
                 }
                 
                 Divider()
@@ -321,6 +306,25 @@ struct ContactDetailView: View {
             .padding()
         }
         .frame(width: 520, height: 700)
+        .sheet(isPresented: $showEntrySheet) {
+            ManualContactEntryView(contact: contact)
+        }
+        .sheet(item: $eventToEdit) { event in
+            ManualContactEntryView(contact: contact, editing: event)
+        }
+        .confirmationDialog(
+            "Eintrag löschen?",
+            isPresented: Binding(
+                get: { eventToDelete != nil },
+                set: { if !$0 { eventToDelete = nil } }
+            ),
+            presenting: eventToDelete
+        ) { event in
+            Button("Löschen", role: .destructive) { deleteEvent(event) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { event in
+            Text("Der manuelle Eintrag vom \(event.date.formatted(date: .abbreviated, time: .omitted)) wird entfernt.")
+        }
         .confirmationDialog(
             "Kontakt löschen?",
             isPresented: $showDeleteConfirmation
@@ -487,15 +491,12 @@ struct ContactDetailView: View {
                     .sorted { ($0.lastYear, $0.events[0].date) > ($1.lastYear, $1.events[0].date) }
                 ForEach(groups, id: \.channel) { group in
                     DisclosureGroup {
-                        ForEach(group.events.prefix(5), id: \.id) { event in
-                            HStack {
-                                Text(event.date.relativeString)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 120, alignment: .leading)
-                                Spacer()
-                                Text(event.direction == .incoming ? "↙" : "↗")
-                            }
+                        // Letzte 5 Ereignisse plus alle manuellen (damit sie editierbar bleiben)
+                        let shown = group.events.enumerated()
+                            .filter { $0.offset < 5 || !$0.element.isAutoDetected }
+                            .map(\.element)
+                        ForEach(shown, id: \.id) { event in
+                            historyRow(event)
                         }
                     } label: {
                         HStack {
@@ -512,7 +513,52 @@ struct ContactDetailView: View {
         }
     }
     
+    private func historyRow(_ event: CommunicationEvent) -> some View {
+        HStack {
+            if event.isAutoDetected {
+                Text(event.date.relativeString)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 120, alignment: .leading)
+            } else {
+                Text(event.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 120, alignment: .leading)
+                Text("manuell")
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(.green.opacity(0.15))
+                    .clipShape(Capsule())
+            }
+            Spacer()
+            switch event.direction {
+            case .incoming: Text("↙")
+            case .outgoing: Text("↗")
+            default: EmptyView()
+            }
+            if !event.isAutoDetected {
+                Menu {
+                    Button("Bearbeiten …") { eventToEdit = event }
+                    Button("Löschen …", role: .destructive) { eventToDelete = event }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
+    }
+    
     // MARK: - Actions
+    
+    private func deleteEvent(_ event: CommunicationEvent) {
+        contact.recalculateLastContact(removing: event)
+        modelContext.delete(event)
+        try? modelContext.save()
+        eventToDelete = nil
+    }
     
     private func startEditing() {
         editFirstName = contact.firstName
@@ -533,29 +579,6 @@ struct ContactDetailView: View {
         contact.group = editGroup
         contact.customContactIntervalDays = useCustomInterval ? max(1, editCustomInterval) : nil
         isEditing = false
-    }
-    
-    /// Real-Life Treffen mit einem Klick dokumentieren
-    private func recordRealLifeMeeting() {
-        let event = CommunicationEvent(
-            channel: .reallife,
-            direction: .mutual,
-            date: Date(),
-            summary: "Persönliches Treffen",
-            isAutoDetected: false
-        )
-        event.contact = contact
-        modelContext.insert(event)
-        contact.lastContactDate = Date()
-        
-        withAnimation {
-            showMeetingConfirmation = true
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            withAnimation {
-                showMeetingConfirmation = false
-            }
-        }
     }
     
     private func statItem(_ label: String, value: String) -> some View {

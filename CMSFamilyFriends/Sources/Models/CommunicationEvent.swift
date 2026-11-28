@@ -80,7 +80,7 @@ enum CommunicationChannel: String, CaseIterable, Codable {
         case .email: return "E-Mail"
         case .calendar: return "Kalender-Treffen"
         case .reallife: return "Persönliches Treffen"
-        case .manual: return "Manuell"
+        case .manual: return "Sonstiges"
         case .unknown: return "Unbekannt"
         }
     }
@@ -98,6 +98,14 @@ enum CommunicationChannel: String, CaseIterable, Codable {
         case .unknown: return "questionmark.circle"
         }
     }
+}
+
+extension CommunicationChannel {
+    /// Medien, die beim manuellen Nachdokumentieren zur Auswahl stehen
+    /// (z.B. wenn über ein anderes Telefon/Gerät kommuniziert wurde).
+    static let manualChoices: [CommunicationChannel] = [
+        .reallife, .phone, .whatsapp, .imessage, .facetime, .email, .manual
+    ]
 }
 
 /// Richtung der Kommunikation

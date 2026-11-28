@@ -5,6 +5,7 @@ import SQLite3
 @main
 struct CMSFamilyFriendsApp: App {
     @StateObject private var contactManager = ContactManager()
+    @StateObject private var reminderManager = ReminderManager()
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("keepInDock") private var keepInDock = true
     @State private var showOnboarding = false
@@ -150,6 +151,7 @@ struct CMSFamilyFriendsApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(contactManager)
+                .environmentObject(reminderManager)
                 .sheet(isPresented: $showOnboarding) {
                     OnboardingView()
                 }
@@ -171,13 +173,23 @@ struct CMSFamilyFriendsApp: App {
         Settings {
             SettingsView()
                 .environmentObject(contactManager)
+                .environmentObject(reminderManager)
                 .modelContainer(modelContainer)
         }
         
         // Menubar Extra für schnellen Zugriff
-        MenuBarExtra("CMS Family & Friends", systemImage: "person.2.circle.fill") {
+        MenuBarExtra {
             MenuBarView()
                 .environmentObject(contactManager)
+                .environmentObject(reminderManager)
+        } label: {
+            // Zähler neben dem Icon, solange Erinnerungen offen sind
+            HStack(spacing: 2) {
+                Image(systemName: "person.2.circle.fill")
+                if !reminderManager.entries.isEmpty {
+                    Text("\(reminderManager.entries.count)")
+                }
+            }
         }
     }
 }

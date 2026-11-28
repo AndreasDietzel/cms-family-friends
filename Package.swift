@@ -20,6 +20,11 @@ let package = Package(
             resources: [
                 .process("../Resources")
             ]
+        ),
+        .testTarget(
+            name: "CMSFamilyFriendsTests",
+            dependencies: ["CMSFamilyFriends"],
+            path: "CMSFamilyFriends/Tests"
         )
     ]
 )
