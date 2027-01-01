@@ -4,6 +4,7 @@ import Foundation
 struct ReminderEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let name: String
+    /// Tage seit dem letzten Kontakt bzw. – falls noch keiner erfasst ist – seit dem Anlegen
     let daysSinceContact: Int
     let intervalDays: Int
 
@@ -25,9 +26,8 @@ enum ReminderLogic {
         contacts
             .compactMap { contact -> ReminderEntry? in
                 guard contact.isActive,
-                      let last = contact.lastContactDate,
                       let interval = contact.effectiveIntervalDays else { return nil }
-                let days = daysSince(last, at: now)
+                let days = daysSince(contact.cycleStartDate, at: now)
                 guard days > interval else { return nil }
                 return ReminderEntry(
                     id: contact.id,

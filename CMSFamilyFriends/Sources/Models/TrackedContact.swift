@@ -57,19 +57,20 @@ final class TrackedContact {
         return seconds > 0 ? Int(seconds / 86400) : 0
     }
     
+    /// Ab hier läuft der Kontaktzyklus: letzter Kontakt, sonst der Tag des Anlegens.
+    /// So wird auch an Personen erinnert, zu denen noch nie ein Kontakt erfasst wurde.
+    var cycleStartDate: Date { lastContactDate ?? createdAt }
+
     /// Ist der Kontakt überfällig basierend auf effektivem Intervall?
     var isOverdue: Bool {
-        guard let days = daysSinceLastContact,
-              let interval = effectiveIntervalDays else { return false }
-        return days > interval
+        guard let interval = effectiveIntervalDays else { return false }
+        return ReminderLogic.daysSince(cycleStartDate, at: Date()) > interval
     }
     
     /// Dringlichkeitslevel (0.0 - 1.0+) – optimiert ohne Calendar-Aufruf
     var urgencyLevel: Double {
-        guard let lastContact = lastContactDate,
-              let interval = effectiveIntervalDays,
-              interval > 0 else { return 0 }
-        let daysSince = max(0, -lastContact.timeIntervalSinceNow / 86400)
+        guard let interval = effectiveIntervalDays, interval > 0 else { return 0 }
+        let daysSince = max(0, -cycleStartDate.timeIntervalSinceNow / 86400)
         return daysSince / Double(interval)
     }
     

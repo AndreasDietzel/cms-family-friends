@@ -387,6 +387,10 @@ struct ReminderCardView: View {
                     Text("Seit \(days) Tagen kein Kontakt · \(days - interval) Tage überfällig")
                         .font(.caption)
                         .foregroundStyle(.red)
+                } else if contact.lastContactDate == nil {
+                    Text("Noch kein Kontakt erfasst")
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
                 if let group = contact.group {
                     Text(group.name)
@@ -411,7 +415,7 @@ struct ReminderCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .shadow(radius: 1)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(contact.fullName), überfällig\(contact.daysSinceLastContact.map { ", letzter Kontakt vor \($0) Tagen" } ?? "")")
+        .accessibilityLabel("\(contact.fullName), überfällig, \(contact.daysSinceLastContact.map { "letzter Kontakt vor \($0) Tagen" } ?? "noch kein Kontakt erfasst")")
     }
 }
 

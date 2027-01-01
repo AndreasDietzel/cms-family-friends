@@ -42,7 +42,7 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 - **Dashboard-Bereich „Erinnerungen“** mit Schnellaktion „Erledigt“ pro Kontakt
 - **Erledigt sich selbst:** Sobald ein Anruf, eine Nachricht oder ein manueller Eintrag erkannt wird, verschwindet der Kontakt aus Badge, Menüleiste und Dashboard; die Mitteilung wird zurückgezogen bzw. aktualisiert
 - **Aktuelle Daten:** Sync beim Wechsel in die App und kurz vor der Erinnerung; die nächsten 7 Tage werden vorgeplant, auch wenn die App zwischendurch nicht läuft
-- Kontakte ganz ohne erfassten Kontakt lösen keine Erinnerung aus – dafür einmal einen Kontakt nachtragen
+- **Auch ohne ersten Kontakt:** Wurde noch nie ein Kontakt erfasst, läuft der Zyklus ab dem Anlegen der Person
 - Ein-/Ausschalten und Uhrzeit in den Einstellungen
 
 ### ✍️ Kontakt nachdokumentieren
