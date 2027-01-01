@@ -53,7 +53,7 @@ actor MessageService {
                             AND m.item_type = 0
                             AND m.is_empty = 0
                         ORDER BY m.date DESC
-                        LIMIT 5000
+                        LIMIT \(SyncWindow.rowLimit(daysPast: daysPast))
                 """
         
         var statement: OpaquePointer?

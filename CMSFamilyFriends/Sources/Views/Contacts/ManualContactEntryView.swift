@@ -12,12 +12,14 @@ struct ManualContactEntryView: View {
 
     @State private var day: Date
     @State private var channel: CommunicationChannel
+    @State private var direction: CommunicationDirection
 
     init(contact: TrackedContact, editing: CommunicationEvent? = nil) {
         self.contact = contact
         self.editing = editing
         _day = State(initialValue: editing?.date ?? Date())
         _channel = State(initialValue: editing?.channel ?? .reallife)
+        _direction = State(initialValue: editing?.direction == .incoming ? .incoming : .outgoing)
     }
 
     var body: some View {
@@ -42,6 +44,14 @@ struct ManualContactEntryView: View {
                     ForEach(CommunicationChannel.manualChoices, id: \.self) { option in
                         channelButton(option)
                     }
+                }
+                if channel.supportsDirectionChoice {
+                    Picker("Richtung", selection: $direction) {
+                        Text("Gesendet").tag(CommunicationDirection.outgoing)
+                        Text("Erhalten").tag(CommunicationDirection.incoming)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
                 Text("Gilt auch für Kontakte über ein anderes Telefon oder Gerät.")
                     .font(.caption)
@@ -88,17 +98,21 @@ struct ManualContactEntryView: View {
             newDate = ContactDateLogic.eventDate(forDay: day)
         }
 
+        let dir = ContactDateLogic.direction(for: channel, chosen: direction)
+        let summary = ContactDateLogic.summary(for: channel, direction: dir)
+
         if let editing {
             contact.recalculateLastContact(removing: editing)
             editing.date = newDate
             editing.channel = channel
-            editing.summary = ContactDateLogic.summary(for: channel)
+            editing.direction = dir
+            editing.summary = summary
         } else {
             let event = CommunicationEvent(
                 channel: channel,
-                direction: .mutual,
+                direction: dir,
                 date: newDate,
-                summary: ContactDateLogic.summary(for: channel),
+                summary: summary,
                 isAutoDetected: false
             )
             event.contact = contact

@@ -95,7 +95,7 @@ actor WhatsAppService {
               AND ZWACHATSESSION.ZCONTACTJID NOT LIKE '%@newsletter'
               AND ZWAMESSAGE.ZMESSAGETYPE NOT IN (6, 10, 14, 15, 16, 17, 20, 23, 26)
             ORDER BY ZWAMESSAGE.ZMESSAGEDATE DESC
-            LIMIT 5000
+            LIMIT \(SyncWindow.rowLimit(daysPast: daysPast))
         """
         
         var statement: OpaquePointer?

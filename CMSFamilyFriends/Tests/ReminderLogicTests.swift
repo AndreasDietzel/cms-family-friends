@@ -33,11 +33,26 @@ final class ReminderLogicTests: XCTestCase {
         _ = makeContact("Papa", interval: 7, lastContactDaysAgo: 3)
         _ = makeContact("Inaktiv", interval: 7, lastContactDaysAgo: 30, active: false)
         _ = makeContact("OhneZyklus", interval: nil, lastContactDaysAgo: 30)
-        _ = makeContact("NieKontaktiert", interval: 7, lastContactDaysAgo: nil)
+        _ = makeContact("GeradeAngelegt", interval: 7, lastContactDaysAgo: nil)
 
         let entries = ReminderLogic.entries(for: try! context.fetch(FetchDescriptor<TrackedContact>()))
         XCTAssertEqual(entries.map(\.id), [overdue.id])
         XCTAssertEqual(entries.first?.daysOverdue, 3)
+    }
+
+    func testNeverContactedRemindsOneCycleAfterCreation() {
+        let contact = makeContact("Neu", interval: 7, lastContactDaysAgo: nil)
+        XCTAssertTrue(ReminderLogic.entries(for: [contact]).isEmpty)
+        XCTAssertFalse(contact.isOverdue)
+
+        contact.createdAt = Date().addingTimeInterval(-10 * day)
+        XCTAssertEqual(ReminderLogic.entries(for: [contact]).first?.daysOverdue, 3)
+        XCTAssertTrue(contact.isOverdue)
+        XCTAssertGreaterThan(contact.urgencyLevel, 1)
+
+        contact.registerContact(on: Date())
+        XCTAssertTrue(ReminderLogic.entries(for: [contact]).isEmpty)
+        XCTAssertFalse(contact.isOverdue)
     }
 
     func testReminderDisappearsWhenContactIsRegistered() {
@@ -149,10 +164,17 @@ final class ReminderLogicTests: XCTestCase {
 
     func testManualChoicesCoverOtherMedia() {
         let choices = CommunicationChannel.manualChoices
-        for channel in [CommunicationChannel.phone, .whatsapp, .imessage, .facetime, .email, .reallife, .manual] {
+        for channel in [CommunicationChannel.phone, .whatsapp, .imessage, .facetime, .email, .reallife, .manual, .letter, .postcard] {
             XCTAssertTrue(choices.contains(channel))
         }
         XCTAssertFalse(choices.contains(.unknown))
         XCTAssertFalse(choices.contains(.calendar))
+    }
+
+    func testLetterAndPostcardSummaryAndDirection() {
+        XCTAssertEqual(ContactDateLogic.summary(for: .postcard, direction: .outgoing), "Karte gesendet")
+        XCTAssertEqual(ContactDateLogic.summary(for: .letter, direction: .incoming), "Brief erhalten")
+        XCTAssertEqual(ContactDateLogic.direction(for: .postcard, chosen: .outgoing), .outgoing)
+        XCTAssertEqual(ContactDateLogic.direction(for: .phone, chosen: .outgoing), .mutual)
     }
 }
