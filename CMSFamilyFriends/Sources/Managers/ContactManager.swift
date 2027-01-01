@@ -114,24 +114,21 @@ class ContactManager: ObservableObject {
         AppLogger.syncStarted()
 
         // Sync-Fenster bestimmen
-        let syncDaysPast: Int
-        let idCutoffDate: Date
-        if let lastSync = lastSyncDate {
-            let daysSince = max(1, Int(Date().timeIntervalSince(lastSync) / 86400) + 1)
-            syncDaysPast = min(daysSince, 90)
-            // Muss das gesamte Abruf-Fenster abdecken, sonst werden bereits
-            // gespeicherte Nachrichten aus dem Fenster bei jedem Sync erneut eingefügt.
-            idCutoffDate = Date().addingTimeInterval(-Double(syncDaysPast) * 86400 - 3600)
-        } else {
-            syncDaysPast = 90
-            idCutoffDate = Date().addingTimeInterval(-90 * 86400)
-        }
+        let backfillKey = "yearHistoryBackfillV1Done"
+        let isBackfill = lastSyncDate == nil && !UserDefaults.standard.bool(forKey: backfillKey)
+        let window = SyncWindow(lastSync: lastSyncDate, needsBackfill: isBackfill)
 
         // Gesamter Sync läuft off-main-thread im SyncActor
         let result = await syncActor.performSync(
-            syncDaysPast: syncDaysPast,
-            idCutoffDate: idCutoffDate
+            syncDaysPast: window.daysPast,
+            idCutoffDate: window.idCutoffDate
         )
+
+        // Erst abhaken, wenn alle Quellen gelesen wurden – sonst beim nächsten Start erneut.
+        // Ohne getrackte Kontakte bricht der Sync vorher ab (counts leer).
+        if isBackfill, result.errors.isEmpty, !result.counts.isEmpty {
+            UserDefaults.standard.set(true, forKey: backfillKey)
+        }
 
         // UI-State auf @MainActor aktualisieren
         syncErrors = result.errors

@@ -36,12 +36,13 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 | 📅 Kalender | EventKit | ⏸️ Deaktiviert |
 | ✉️ E-Mail | Mail.app DB | ⏸️ Deaktiviert |
 
-### 🔔 Erinnerungen (wie bei Duolingo)
+### 🔔 Erinnerungen
 - **Tägliche Mitteilung** zur eingestellten Uhrzeit (Standard 18:00), solange Kontakte überfällig sind
 - **Dock-Badge** und **Menüleisten-Zähler** zeigen die Anzahl überfälliger Kontakte
 - **Dashboard-Bereich „Erinnerungen“** mit Schnellaktion „Erledigt“ pro Kontakt
 - **Erledigt sich selbst:** Sobald ein Anruf, eine Nachricht oder ein manueller Eintrag erkannt wird, verschwindet der Kontakt aus Badge, Menüleiste und Dashboard; die Mitteilung wird zurückgezogen bzw. aktualisiert
 - **Aktuelle Daten:** Sync beim Wechsel in die App und kurz vor der Erinnerung; die nächsten 7 Tage werden vorgeplant, auch wenn die App zwischendurch nicht läuft
+- Kontakte ganz ohne erfassten Kontakt lösen keine Erinnerung aus – dafür einmal einen Kontakt nachtragen
 - Ein-/Ausschalten und Uhrzeit in den Einstellungen
 
 ### ✍️ Kontakt nachdokumentieren
@@ -55,8 +56,8 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 - **Kontaktgruppen** mit individuellen Intervallen (z.B. Familie: 7 Tage, Freunde: 14 Tage) und optionalem eigenen Zyklus pro Kontakt
 - **Geburtstage** der nächsten 30 Tage im Dashboard
 - **Urgency-Level** – visuelle Anzeige der Dringlichkeit
-- Kommunikationshistorie pro Medium mit Anzahl im letzten Jahr
-- JSON-Export/-Import von Kontakten und Gruppen
+- Kommunikationshistorie pro Medium mit Anzahl im letzten Jahr (automatisch Erkanntes wird 400 Tage aufbewahrt)
+- JSON-Export/-Import von Kontakten, Gruppen und manuellen Einträgen; der Import ergänzt Fehlendes, ohne Duplikate anzulegen
 
 ### UI
 - Native macOS SwiftUI App
@@ -151,8 +152,8 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 swift test
 ```
 
-Die Tests decken die Erinnerungslogik (wer ist überfällig, Mitteilungstext, Zeitplanung), die Datumsauflösung beim Nachdokumentieren die Neuberechnung des letzten Kontakts, die Historien-Vorberechnung und den Avatar-Cache ab.
+Die Tests decken die Erinnerungslogik (wer ist überfällig, Mitteilungstext, Zeitplanung), die Datumsauflösung beim Nachdokumentieren, die Neuberechnung des letzten Kontakts, die Historien-Vorberechnung, das Sync-Zeitfenster, Export/Import und den Avatar-Cache ab.
 
 ## 📄 Lizenz
 
-Privates Projekt – Alle Rechte vorbehalten.
+MIT – siehe [LICENSE](LICENSE).

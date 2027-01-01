@@ -19,7 +19,8 @@ struct SettingsView: View {
     @EnvironmentObject var reminderManager: ReminderManager
     @Environment(\.modelContext) private var modelContext
     
-    @State private var showExportSuccess = false
+    @State private var dataMessage: String?
+    @State private var dataError: String?
     @State private var showImportPicker = false
     @State private var loginError: String?
     
@@ -141,7 +142,7 @@ struct SettingsView: View {
                 
                 // Daten-Export / Import
                 settingsSection("Daten", icon: "square.and.arrow.up") {
-                    Text("Exportiere Kontakte und Gruppen als JSON (ohne Nachrichteninhalte).")
+                    Text("Exportiert Kontakte, Gruppen und manuelle Einträge als JSON. Der Import ergänzt Fehlendes und überschreibt nichts.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     
@@ -157,9 +158,14 @@ struct SettingsView: View {
                         .buttonStyle(.bordered)
                     }
                     
-                    if showExportSuccess {
-                        Label("Export erfolgreich!", systemImage: "checkmark.circle.fill")
+                    if let dataMessage {
+                        Label(dataMessage, systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
+                            .font(.caption)
+                    }
+                    if let dataError {
+                        Label(dataError, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
                             .font(.caption)
                     }
                 }
@@ -185,6 +191,9 @@ struct SettingsView: View {
                 }
             }
             .padding()
+        }
+        .fileImporter(isPresented: $showImportPicker, allowedContentTypes: [.json]) { result in
+            importData(result)
         }
     }
     
@@ -317,18 +326,28 @@ struct SettingsView: View {
         panel.allowedContentTypes = [.json]
         
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        dataMessage = nil
+        dataError = nil
         
         do {
-            let contacts = try modelContext.fetch(FetchDescriptor<TrackedContact>())
-            let groups = try modelContext.fetch(FetchDescriptor<ContactGroup>())
-            let jsonData = try DataExporter.exportData(contacts: contacts, groups: groups)
-            try jsonData.write(to: url)
-            showExportSuccess = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                showExportSuccess = false
-            }
+            try DataExporter.exportData(from: modelContext).write(to: url, options: .atomic)
+            dataMessage = "Export erfolgreich!"
         } catch {
-            showExportSuccess = false
+            dataError = "Export fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    private func importData(_ selection: Result<URL, Error>) {
+        dataMessage = nil
+        dataError = nil
+        do {
+            let url = try selection.get()
+            let hasScope = url.startAccessingSecurityScopedResource()
+            defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
+            let result = try DataExporter.importData(from: Data(contentsOf: url), into: modelContext)
+            dataMessage = "Import: \(result.newContacts) Kontakte, \(result.newGroups) Gruppen und \(result.newEvents) Einträge neu"
+        } catch {
+            dataError = "Import fehlgeschlagen: \(error.localizedDescription)"
         }
     }
     

@@ -358,9 +358,9 @@ actor SyncActor {
             }
             let affectedContacts = Set(allWAEvents.compactMap(\.contact))
             for event in allWAEvents { modelContext.delete(event) }
-            let directChannels: Set<String> = ["phone", "facetime", "imessage", "reallife", "manual", "letter", "postcard"]
+            let directChannels: Set<String> = ["phone", "facetime", "imessage"]
             for contact in affectedContacts {
-                let remaining = contact.communicationEvents.filter { directChannels.contains($0.channelRawValue) }
+                let remaining = contact.communicationEvents.filter { !$0.isAutoDetected || directChannels.contains($0.channelRawValue) }
                 contact.lastContactDate = remaining.map(\.date).filter { $0 <= Date() }.max()
             }
             UserDefaults.standard.set(true, forKey: flagKey)
@@ -380,7 +380,8 @@ actor SyncActor {
         do {
             let eventsToDelete = try modelContext.fetch(
                 FetchDescriptor<CommunicationEvent>(
-                    predicate: #Predicate { $0.channelRawValue == "email" || $0.channelRawValue == "calendar" }
+                    // Nur automatisch erkannte: manuell nachgetragene E-Mails (auch importierte) bleiben
+                    predicate: #Predicate { ($0.channelRawValue == "email" || $0.channelRawValue == "calendar") && $0.isAutoDetected }
                 )
             )
             guard !eventsToDelete.isEmpty else {
@@ -389,9 +390,9 @@ actor SyncActor {
             }
             let affectedContacts = Set(eventsToDelete.compactMap(\.contact))
             for event in eventsToDelete { modelContext.delete(event) }
-            let directChannels: Set<String> = ["phone", "facetime", "imessage", "whatsapp", "reallife", "manual", "letter", "postcard"]
+            let directChannels: Set<String> = ["phone", "facetime", "imessage", "whatsapp"]
             for contact in affectedContacts {
-                let remaining = contact.communicationEvents.filter { directChannels.contains($0.channelRawValue) }
+                let remaining = contact.communicationEvents.filter { !$0.isAutoDetected || directChannels.contains($0.channelRawValue) }
                 contact.lastContactDate = remaining.map(\.date).filter { $0 <= Date() }.max()
             }
             UserDefaults.standard.set(true, forKey: flagKey)
@@ -410,7 +411,7 @@ actor SyncActor {
         let lastPruning = UserDefaults.standard.object(forKey: flagKey) as? Date ?? .distantPast
         guard Date().timeIntervalSince(lastPruning) > 86400 else { return }
         do {
-            let cutoffDate = Date().addingTimeInterval(-180 * 86400)
+            let cutoffDate = Date().addingTimeInterval(-Double(SyncWindow.retentionDays) * 86400)
             let descriptor = FetchDescriptor<CommunicationEvent>(
                 predicate: #Predicate { $0.date < cutoffDate && $0.isAutoDetected == true }
             )
@@ -423,7 +424,7 @@ actor SyncActor {
             try? modelContext.save()
             UserDefaults.standard.set(Date(), forKey: flagKey)
             AppLogger.contactOperation(
-                "Alte Events bereinigt: \(oldEvents.count) Events älter als 180 Tage entfernt",
+                "Alte Events bereinigt: \(oldEvents.count) Events älter als \(SyncWindow.retentionDays) Tage entfernt",
                 count: oldEvents.count
             )
         } catch {
