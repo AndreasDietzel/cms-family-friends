@@ -149,10 +149,17 @@ final class ReminderLogicTests: XCTestCase {
 
     func testManualChoicesCoverOtherMedia() {
         let choices = CommunicationChannel.manualChoices
-        for channel in [CommunicationChannel.phone, .whatsapp, .imessage, .facetime, .email, .reallife, .manual] {
+        for channel in [CommunicationChannel.phone, .whatsapp, .imessage, .facetime, .email, .reallife, .manual, .letter, .postcard] {
             XCTAssertTrue(choices.contains(channel))
         }
         XCTAssertFalse(choices.contains(.unknown))
         XCTAssertFalse(choices.contains(.calendar))
+    }
+
+    func testLetterAndPostcardSummaryAndDirection() {
+        XCTAssertEqual(ContactDateLogic.summary(for: .postcard, direction: .outgoing), "Karte gesendet")
+        XCTAssertEqual(ContactDateLogic.summary(for: .letter, direction: .incoming), "Brief erhalten")
+        XCTAssertEqual(ContactDateLogic.direction(for: .postcard, chosen: .outgoing), .outgoing)
+        XCTAssertEqual(ContactDateLogic.direction(for: .phone, chosen: .outgoing), .mutual)
     }
 }

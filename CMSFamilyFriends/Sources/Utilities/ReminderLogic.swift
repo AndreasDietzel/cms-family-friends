@@ -82,8 +82,23 @@ enum ContactDateLogic {
         return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
     }
 
-    static func summary(for channel: CommunicationChannel) -> String {
-        channel == .reallife ? "Persönliches Treffen" : "Manuell nachdokumentiert"
+    static func summary(for channel: CommunicationChannel, direction: CommunicationDirection = .mutual) -> String {
+        switch channel {
+        case .reallife: return "Persönliches Treffen"
+        case .letter, .postcard:
+            let name = channel.displayName
+            switch direction {
+            case .outgoing: return "\(name) gesendet"
+            case .incoming: return "\(name) erhalten"
+            default: return name
+            }
+        default: return "Manuell nachdokumentiert"
+        }
+    }
+
+    /// Richtung für den manuellen Eintrag: nur Brief/Karte unterscheiden gesendet/erhalten.
+    static func direction(for channel: CommunicationChannel, chosen: CommunicationDirection) -> CommunicationDirection {
+        channel.supportsDirectionChoice ? chosen : .mutual
     }
 }
 

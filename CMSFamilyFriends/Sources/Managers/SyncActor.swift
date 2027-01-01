@@ -358,7 +358,7 @@ actor SyncActor {
             }
             let affectedContacts = Set(allWAEvents.compactMap(\.contact))
             for event in allWAEvents { modelContext.delete(event) }
-            let directChannels: Set<String> = ["phone", "facetime", "imessage", "reallife", "manual"]
+            let directChannels: Set<String> = ["phone", "facetime", "imessage", "reallife", "manual", "letter", "postcard"]
             for contact in affectedContacts {
                 let remaining = contact.communicationEvents.filter { directChannels.contains($0.channelRawValue) }
                 contact.lastContactDate = remaining.map(\.date).filter { $0 <= Date() }.max()
@@ -389,7 +389,7 @@ actor SyncActor {
             }
             let affectedContacts = Set(eventsToDelete.compactMap(\.contact))
             for event in eventsToDelete { modelContext.delete(event) }
-            let directChannels: Set<String> = ["phone", "facetime", "imessage", "whatsapp", "reallife", "manual"]
+            let directChannels: Set<String> = ["phone", "facetime", "imessage", "whatsapp", "reallife", "manual", "letter", "postcard"]
             for contact in affectedContacts {
                 let remaining = contact.communicationEvents.filter { directChannels.contains($0.channelRawValue) }
                 contact.lastContactDate = remaining.map(\.date).filter { $0 <= Date() }.max()

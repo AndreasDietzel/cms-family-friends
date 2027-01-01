@@ -69,6 +69,8 @@ enum CommunicationChannel: String, CaseIterable, Codable {
     case calendar = "calendar"      // Persönliches Treffen (Kalender-Event)
     case reallife = "reallife"      // Real-Life Treffen (manuell per Klick)
     case manual = "manual"          // Manueller Eintrag
+    case letter = "letter"          // Brief (manuell erfasst)
+    case postcard = "postcard"      // Karte/Postkarte (manuell erfasst)
     case unknown = "unknown"
     
     var displayName: String {
@@ -81,6 +83,8 @@ enum CommunicationChannel: String, CaseIterable, Codable {
         case .calendar: return "Kalender-Treffen"
         case .reallife: return "Persönliches Treffen"
         case .manual: return "Sonstiges"
+        case .letter: return "Brief"
+        case .postcard: return "Karte"
         case .unknown: return "Unbekannt"
         }
     }
@@ -95,6 +99,8 @@ enum CommunicationChannel: String, CaseIterable, Codable {
         case .calendar: return "calendar"
         case .reallife: return "person.2.circle.fill"
         case .manual: return "pencil"
+        case .letter: return "envelope.open.fill"
+        case .postcard: return "photo.on.rectangle.angled"
         case .unknown: return "questionmark.circle"
         }
     }
@@ -104,8 +110,11 @@ extension CommunicationChannel {
     /// Medien, die beim manuellen Nachdokumentieren zur Auswahl stehen
     /// (z.B. wenn über ein anderes Telefon/Gerät kommuniziert wurde).
     static let manualChoices: [CommunicationChannel] = [
-        .reallife, .phone, .whatsapp, .imessage, .facetime, .email, .manual
+        .reallife, .phone, .whatsapp, .imessage, .facetime, .email, .letter, .postcard, .manual
     ]
+
+    /// Medien mit Richtung (gesendet/erhalten) im manuellen Dialog
+    var supportsDirectionChoice: Bool { self == .letter || self == .postcard }
 }
 
 /// Richtung der Kommunikation

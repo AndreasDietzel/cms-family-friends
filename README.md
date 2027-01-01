@@ -46,7 +46,8 @@ CMS Family & Friends ist eine native macOS App, die automatisch deine Kommunikat
 
 ### ✍️ Kontakt nachdokumentieren
 - Über die Personenkarte oder das Kontextmenü der Kontaktliste: **Datum frei wählbar** (ohne Uhrzeit) für nachträgliche Einträge
-- **Medium wählbar:** Persönliches Treffen, Telefon, WhatsApp, iMessage, FaceTime, E-Mail oder Sonstiges – z.B. wenn du über ein anderes Telefon telefoniert oder geschrieben hast
+- **Medium wählbar:** Persönliches Treffen, Telefon, WhatsApp, iMessage, FaceTime, E-Mail, Brief, Karte oder Sonstiges – z.B. wenn du über ein anderes Telefon telefoniert oder geschrieben hast
+- **Brief und Karte** lassen sich als gesendet oder erhalten eintragen
 - Manuelle Einträge sind in der Historie markiert und lassen sich **bearbeiten und löschen**; automatisch erkannte Einträge bleiben unverändert
 - Ein nachgetragener Eintrag setzt den letzten Kontakt nie zurück, sondern nur nach vorn
 
